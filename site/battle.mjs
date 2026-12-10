@@ -226,7 +226,7 @@ function settle(s) {
 }
 
 export function createBattle({ day, hero, seed } = {}) {
-  if (!HEROES[hero] || typeof day !== 'string') return null;
+  if (typeof hero !== 'string' || !Object.hasOwn(HEROES, hero) || typeof day !== 'string') return null;
   const s = {
     day, hero, seed: seed ?? '', hp: HEROES[hero].maxHp, maxHp: HEROES[hero].maxHp, block: 0, energy: 0, maxEnergy: MAX_ENERGY,
     turn: 0, wave: 1, hand: [], enemy: null, powerAvailable: false, phase: 'battle', loot: [], status: '', counters: {}, score: 0, kills: 0, combos: 0,
@@ -312,4 +312,17 @@ export function scoutAction(s) {
   let best = null, top = -Infinity;
   for (const a of legal) { const v = worth(applyAction(s, a)) - (a === 'end' ? 0.01 : 0); if (v > top) { top = v; best = a; } }
   return best;
+}
+
+export function scoutBattle({ day, hero, seed }) {
+  if (typeof seed !== 'string' || !/^[0-9a-f]{16}$/.test(seed)) return null;
+  let state = createBattle({ day, hero, seed });
+  if (!state) return null;
+  const actions = [];
+  while (state.phase === 'battle' || state.phase === 'loot') {
+    const action = scoutAction(state);
+    actions.push(action);
+    state = applyAction(state, action);
+  }
+  return { mode: 'battle', pilot: 'Snag the Scout', day, hero, seed, version: BATTLE_VERSION, score: state.score, actions };
 }

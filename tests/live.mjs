@@ -310,7 +310,7 @@ if (WEB) {
   await step('RIFT_WEB: published site is wired to this project', async () => {
     const page = await http('', { absolute: WEB });
     assert.equal(page.status, 200);
-    assert.match(page.text, /Rift\s*<em>Relay/);
+    assert.match(page.text, /<title>SupaBass/);
     const config = await http('', { absolute: `${WEB}config.mjs` });
     assert.equal(config.status, 200);
     assert.ok(config.text.includes(URL_) && config.text.includes(KEY), 'config.mjs does not point at RIFT_URL/RIFT_KEY');

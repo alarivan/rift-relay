@@ -1,44 +1,39 @@
-# Rift Relay
+# SupaBass: Pond Brawl
 
-[Play Rift Relay](https://alarivan.github.io/rift-relay/) · [Toronto Builder Day](https://supabase.com/builderday/city/toronto)
+[Play SupaBass](https://alarivan.github.io/rift-relay/) · [Toronto Builder Day](https://supabase.com/builderday/city/toronto)
 
-## The story
+**The group chat didn’t die. It just got quiet.** SupaBass gives friends a five-minute reason to get back in touch. Pick a deliberately ridiculous character, fight the same three monsters, and send the group a replay when you pull off something worth bragging about. Yesterday’s friend-room winner can leave a photo, voice note, or short clip. The score gets the conversation started; the personal hello is what makes it worth coming back.
 
-**The group chat didn’t die. It just got quiet.**
+## Brawl
 
-People move, start new jobs, or get pulled into different schedules. The longer it’s been, the more a simple “hey” can feel like you owe someone a whole life update. So Rift Relay gives friends a much smaller reason to reach out: “I found a 74-point route. Bet you can’t beat it.”
+- **Rivet, Scrap Gremlin:** collect Scrap, build a shield from it, or cash it in with Warranty Void.
+- **Miso the Unburied:** stack Hex, double it, and finish with Ninth Life or let Hex tick through the monster’s defenses.
+- **Agent Overdue:** finance a bigger turn, stack IOUs, and repossess them for damage and Block.
 
-Everyone gets the same shattered star ring each day. You have eight moves to collect runes and bank a score. It takes a few minutes on your phone; nobody has to be online together. Share the room once, then keep coming back to the same link. Watch the route that beat yours. When the day rolls over, yesterday’s winner can leave a photo, a voice note, or a short video for the room. A silly score is the invitation. Hearing a friend laugh is the point.
+Read the monster’s next move. Spend energy on cards or a once-per-fight class power. End the turn to let the monster act and draw a fresh hand. Win to draft loot before the next fight. Desktop: **1–9** play cards, **P** uses the class power, and **Enter** ends the turn when not focused on another control. All actions also work by touch.
 
-### One-line pitch
+Share one friend-room link for every daily reset at midnight UTC. Friend rooms are unlisted, not confidential. A separate seeded Scout mode lets you watch and try agent battles without posting a ranked result.
 
-A five-minute daily game for friends who drift out of touch: chase a high score, replay each other’s runs, and come back tomorrow for the winner’s postcard.
+## The Pond Council
 
-## How to play
+Original fictional loot cards with playful name puns, not portraits or endorsements.
 
-1. Tap **Invite friends** and send the link. The link stays the same for every daily map.
-2. Tap adjacent tiles to plot a route. Shards and relics build a chain; dust and void break it. Finish all eight moves for a 12-point bonus.
-3. **Bank route** after at least four moves. Your best run counts. Compare the live scores, replay a route, or share a score image.
-4. A fresh map opens at midnight UTC. Yesterday’s friend-room winner can record a short voice note or upload a photo, audio, or video postcard.
+| Draft card | Name inspiration |
+| --- | --- |
+| Pool Copplestone | [Paul Copplestone, CEO and co-founder](https://supabase.com/blog/authors/paul_copplestone) |
+| Ant Gillson | [Ant Wilson, CTO and co-founder](https://supabase.com/blog/authors/ant_wilson) |
+| Roary Wildfin | [Rory Wilding, COO/CCO](https://www.theofficialboard.com/biography/rory-wilding-31e42) |
+| Scott Buoyxton | [Scott Buxton, CFO](https://cosign.co/scbuxton) |
+| Tracy Lake | [Tracy Lane, General Counsel](https://aventure.vc/people/tracy-lane) |
 
-The web game works with touch, mouse, and keyboard. Friend rooms are unlisted, not confidential. Anyone with the link can view a postcard; only the previous day’s winner can send it.
+Supabase’s [SEC filing](https://www.sec.gov/Archives/edgar/data/1829334/000182933426000003/xslFormDX01/primary_doc.xml) also lists Copplestone, Wilson, Buxton, and Lane as executive officers. Hero, monster, and Council illustrations were generated with OMP Image Generation in a minimal two-ink style.
 
-## Supabase use
+## Backend and development
 
-- **Auth:** anonymous pilot sessions so friends can join without creating an account.
-- **Database:** PostgreSQL RPCs return the public and unlisted friend leaderboards. Only the server can write scores. The leaderboard keeps each pilot’s best run, with the earlier score winning ties.
-- **Realtime:** private broadcasts refresh the rankings when a best score changes.
-- **Storage:** verified replay JSON and winner postcards are stored in separate buckets; clients cannot upload directly.
-- **Edge Functions:** `relay` verifies the pilot session, checks the daily route, derives the score, and enforces postcard eligibility and accepted file types.
+The browser and Supabase Edge Function share the same deterministic engine. Auth gives each player an anonymous session; the Edge Function validates complete action logs and scores them; Postgres keeps each player’s highest score; Realtime broadcasts changes; Storage serves replays and winner postcards. SupaBass ranks are separate from the earlier Rift Relay prototype.
 
-## Develop and deploy
+Serve `site/` over HTTP (`python -m http.server 8080 --directory site`). Run `node --test tests/engine.test.mjs tests/battle.test.mjs` for game rules and `node scripts/scout.mjs [16-digit-hex-seed] [scrap|necro|audit]` for a shareable unranked run.
 
-Serve `site/` over HTTP (for example, `python -m http.server 8080 --directory site`). `node --test tests/engine.test.mjs` checks daily seeding, route legality, and score calculation. The app and Edge Function share one game engine.
+To deploy to another Supabase project, set the public URL and publishable key in `site/config.mjs`, set `auth.site_url` in `supabase/config.toml`, link the project, run `supabase config push --remote`, `supabase db push --remote`, and `supabase functions deploy relay --remote --use-api`. GitHub Pages publishes `site/`.
 
-For an agent-playable smoke test or an unranked game on behalf of a friend, use `node scripts/scout.mjs` (pass a 16-digit lowercase hex seed to reproduce a run). It prints a randomized exhibition map, agent route, score, and public replay link without reading or writing the ranked board. Anyone can replay that scout or try the same map by opening its link. The hosted daily puzzle remains identical for everyone.
-
-For another Supabase project, set the public URL and publishable key in `site/config.mjs`, then link that project and apply `supabase config push --remote`, `supabase db push --remote`, and `supabase functions deploy relay --remote --use-api`. Set `auth.site_url` in `supabase/config.toml` to the new frontend origin. The frontend is published from `site/` by GitHub Pages.
-
-## Artwork
-
-The orbital ring and sun relic illustrations were generated during Builder Day with OMP Image Generation (GPT Image 2). Map glyphs and route traces are vector artwork drawn by the app.
+[Videos of the original route-puzzle prototype](https://github.com/alarivan/rift-relay/releases/tag/builder-day-demo) are archived separately.

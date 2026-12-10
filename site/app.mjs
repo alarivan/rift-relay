@@ -1,4 +1,4 @@
-import { BATTLE_VERSION, HEROES, CARDS, MONSTERS, createBattle, applyAction, legalActions, replayBattle, scoutAction } from './battle.mjs';
+import { BATTLE_VERSION, HEROES, CARDS, MONSTERS, MAX_ACTIONS, createBattle, applyAction, legalActions, replayBattle, scoutBattle } from './battle.mjs';
 import { setup } from './config.mjs';
 import { playCue } from './audio.mjs';
 import { createPostcards } from './postcard.mjs';
@@ -99,7 +99,7 @@ function stats(id, hp, maxHp, block) {
 function councilPicture(card) {
   const art = node('img', undefined, 'card-art');
   art.src = portrait(councilArt.get(card.name));
-  art.alt = ''; art.width = art.height = 240; art.loading = 'lazy';
+  art.alt = ''; art.width = art.height = 240;
   return art;
 }
 function renderCouncil() {
@@ -182,13 +182,14 @@ function renderBattle() {
     $('forward').disabled = viewing.index === viewing.frames.length - 1;
     $('autoplay').textContent = replayTimer ? 'Pause' : 'Play';
     $('takeover').hidden = !viewing.run.seed;
+    $('copy-scout').hidden = !viewing.run.seed;
   }
 }
 
-function start(hero, seed) {
+function start(hero, seed, battleDay = day) {
   stopPlayback();
   viewing = undefined;
-  player = { state: createBattle({ day, hero, seed }), room, actions: [] };
+  player = { state: createBattle({ day: battleDay, hero, seed }), room, actions: [] };
   $('result-note').textContent = '';
   renderBattle();
   $('battle').scrollIntoView({ block: 'start' });
@@ -223,9 +224,10 @@ function stopPlayback() { clearInterval(replayTimer); replayTimer = undefined; }
 function replay(run) {
   if (typeof run.pilot !== 'string') throw Error('This replay has no player name.');
   if (run.mode !== 'battle' || run.version !== BATTLE_VERSION || !Object.hasOwn(HEROES, run.hero) ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(run.day) || !Array.isArray(run.actions) || run.actions.length > 160 ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(run.day) || !Array.isArray(run.actions) || run.actions.length > MAX_ACTIONS ||
     replayBattle(run)?.score !== run.score) throw Error('This replay is not a SupaBass battle.');
   stopPlayback();
+  $('replay-note').textContent = '';
   const frames = [createBattle(run)];
   for (const action of run.actions) frames.push(applyAction(frames.at(-1), action));
   viewing = { run, frames, index: 0 };
@@ -253,20 +255,10 @@ function stepReplay(delta) {
   viewing.index = Math.max(0, Math.min(viewing.frames.length - 1, viewing.index + delta));
   renderBattle();
 }
-function showScout(seed, preferredHero) {
+function showScout(seed, preferredHero, battleDay = day) {
   const heroes = Object.keys(HEROES);
   const hero = Object.hasOwn(HEROES, preferredHero) ? preferredHero : heroes[parseInt(seed.slice(-2), 16) % heroes.length];
-  const run = { mode: 'battle', pilot: 'Snag the Scout', day, hero, seed, version: BATTLE_VERSION, actions: [] };
-  let state = createBattle(run);
-  while ((state.phase === 'battle' || state.phase === 'loot') && run.actions.length < 160) {
-    const action = scoutAction(state);
-    const next = applyAction(state, action);
-    if (!next) break;
-    run.actions.push(action);
-    state = next;
-  }
-  run.score = state.score;
-  replay(run);
+  replay(scoutBattle({ day: battleDay, hero, seed }));
 }
 
 function roomLink(target, id) {
@@ -361,12 +353,21 @@ $('scout').addEventListener('click', () => showScout(randomHex(8), player?.state
 $('back').addEventListener('click', () => stepReplay(-1));
 $('forward').addEventListener('click', () => stepReplay(1));
 $('autoplay').addEventListener('click', playReplay);
-$('takeover').addEventListener('click', () => { if (viewing?.run.seed) start(viewing.run.hero, viewing.run.seed); });
+$('takeover').addEventListener('click', () => { if (viewing?.run.seed) start(viewing.run.hero, viewing.run.seed, viewing.run.day); });
+$('copy-scout').addEventListener('click', async () => {
+  const run = viewing?.run;
+  if (!run?.seed) return;
+  const url = new URL(roomLink(room));
+  url.searchParams.set('scout', run.seed);
+  url.searchParams.set('hero', run.hero);
+  url.searchParams.set('scoutDay', run.day);
+  $('replay-note').textContent = await copy(url.href) ? 'Scout link copied.' : url.href;
+});
 $('close-replay').addEventListener('click', () => { stopPlayback(); viewing = undefined; renderBattle(); });
 $('leave').addEventListener('click', () => {
   stopPlayback(); viewing = undefined; player = undefined; renderBattle(); $('lobby').scrollIntoView({ block: 'start' });
 });
-$('retry').addEventListener('click', () => { if (player) start(player.state.hero, player.state.seed); });
+$('retry').addEventListener('click', () => { if (player) start(player.state.hero, player.state.seed, player.state.seed ? player.state.day : day); });
 $('switch-room').addEventListener('click', () => setRoom(room === 'global' ? friendRoom : 'global'));
 $('invite').addEventListener('click', () => {
   friendRoom ??= randomHex(6);
@@ -456,4 +457,7 @@ if (client) setInterval(() => { void loadRanks(); void postcards.show(room); }, 
 const replayId = params.get('replay');
 const scoutSeed = params.get('scout');
 if (replayId) void fetchReplay(replayId).catch(error => { $('site-note').textContent = error.message; });
-else if (seedPattern.test(scoutSeed)) showScout(scoutSeed, params.get('hero'));
+else if (seedPattern.test(scoutSeed)) {
+  const archiveDay = params.get('scoutDay');
+  showScout(scoutSeed, params.get('hero'), /^\d{4}-\d{2}-\d{2}$/.test(archiveDay) ? archiveDay : day);
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BATTLE_VERSION, HEROES, CARDS, MONSTERS, createBattle, applyAction, replayBattle, validateBattle, scoutAction, legalActions } from '../site/battle.mjs';
+import { BATTLE_VERSION, HEROES, CARDS, MONSTERS, createBattle, applyAction, replayBattle, validateBattle, scoutAction, legalActions, scoutBattle } from '../site/battle.mjs';
 
 const DAY = '2026-12-10';
 const HERO_IDS = Object.keys(HEROES);
@@ -254,4 +254,14 @@ test('scout: always picks a legal action, even when it loses, and is never a ran
     assert.equal(createBattle({ day: DAY, hero, seed }).seed, seed);
     assert.equal(createBattle({ day: DAY, hero }).seed, '');
   }
+});
+
+test('shareable Scout runs replay at the same score and reject inherited hero names', () => {
+  const options = { day: DAY, hero: 'necro', seed: '0062731abf911b62' };
+  const run = scoutBattle(options);
+  assert.deepEqual(scoutBattle(options), run);
+  assert.equal(replayBattle(run).score, run.score);
+  assert.equal(scoutBattle({ ...options, hero: 'constructor' }), null);
+  assert.equal(scoutBattle({ ...options, seed: 'invalid' }), null);
+  assert.equal(validateBattle(DAY, '__proto__', ['end']), null);
 });

@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.2';
 import { validateRoute, VERSION } from '../../../site/engine.mjs';
-import { validateBattle, BATTLE_VERSION } from '../../../site/battle.mjs';
+import { validateBattle, BATTLE_VERSION, MAX_ACTIONS } from '../../../site/battle.mjs';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const adminKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default;
@@ -89,9 +89,8 @@ Deno.serve(async (request: Request) => {
   let finish: (replayId: string) => Record<string, unknown>;
   if (battle) {
     const { hero, actions } = input;
-    // shortcut: 16-char cap per action is a guess at the compact format; match it to site/battle.mjs.
-    if (typeof hero !== 'string' || hero.length > 32 || !Array.isArray(actions) || actions.length > 160 ||
-        actions.some(action => typeof action !== 'string' || action.length > 16)) {
+    if (input.seed || typeof hero !== 'string' || hero.length > 32 || !Array.isArray(actions) || actions.length > MAX_ACTIONS ||
+        actions.some(action => typeof action !== 'string' || action.length > 5)) {
       return reply({ error: 'Invalid battle payload.' }, 400);
     }
     try { score = validateBattle(day, hero, actions); } catch { score = null; }
