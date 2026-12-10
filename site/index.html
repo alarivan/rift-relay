@@ -51,7 +51,24 @@
       <div id="replay-controls" class="replay-controls" hidden><button id="back" class="quiet" type="button">Back</button><span id="replay-step" aria-live="polite"></span><button id="forward" class="ink" type="button">Next move</button><button id="autoplay" class="quiet" type="button">Play</button><button id="takeover" class="quiet" type="button" hidden>Try this brawl</button><button id="copy-scout" class="quiet" type="button" hidden>Copy scout link</button><button id="close-replay" class="quiet" type="button">Exit replay</button><p id="replay-note" role="status"></p></div>
     </section>
 
-    <section class="social" aria-labelledby="ranks-title"><div><h2 id="ranks-title">The brag board</h2><p id="room-label">Global board · best daily battle per player</p></div><button id="switch-room" class="quiet" type="button" hidden>Global board</button><ol id="ranks" aria-label="Ranked brawlers"></ol><p id="ranks-note" role="status">Loading ranks…</p></section>
+    <section class="social" aria-labelledby="ranks-title">
+      <div><h2 id="ranks-title">The brag board</h2><p id="room-label">Global board · best daily battle per player</p></div>
+      <button id="switch-room" class="quiet" type="button" hidden>Global board</button>
+      <ol id="ranks" aria-label="Ranked brawlers"></ol><p id="ranks-note" role="status">Loading ranks…</p>
+      <section id="dunk" class="dunk" aria-labelledby="dunk-title" hidden>
+        <h3 id="dunk-title">Victory dunk</h3><p id="dunk-hint">Take first place to leave your friends a victory message or video.</p>
+        <p id="dunk-text"></p><div id="dunk-media"></div>
+        <form id="dunk-form" hidden>
+          <label for="dunk-message">Victory message <small>(optional, 180 characters)</small></label>
+          <textarea id="dunk-message" maxlength="180" rows="2" placeholder="The pond called. It wants its high score back."></textarea>
+          <label for="dunk-video">Victory video <small>(optional, up to 8 MB)</small></label>
+          <input id="dunk-video" type="file" accept="video/mp4,video/webm,video/quicktime">
+          <p>Anyone with the friend link can see your dunk. Keep it friendly.</p>
+          <button id="send-dunk" class="ink" type="submit">Drop a dunk</button>
+        </form>
+        <p id="dunk-status" role="status"></p>
+      </section>
+    </section>
     <section class="social postcard" id="postcard" aria-labelledby="postcard-title" hidden>
       <div><h2 id="postcard-title">Winner’s postcard</h2><p id="postcard-note"></p></div><div id="postcard-media"></div>
       <form id="postcard-form" hidden><label for="postcard-file">Choose a photo, voice note, or short video</label><input type="file" id="postcard-file" accept="image/jpeg,image/png,image/webp,audio/mpeg,audio/mp4,audio/ogg,audio/webm,video/mp4,video/webm,video/quicktime"><div class="buttons"><button type="button" class="quiet" id="record-voice" hidden>Record voice note</button><button type="submit" class="ink">Send postcard</button></div><small>Up to 8 MB. Anyone with the friend link can see it.</small></form>

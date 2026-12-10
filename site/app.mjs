@@ -2,6 +2,7 @@ import { BATTLE_VERSION, HEROES, CARDS, MONSTERS, MAX_ACTIONS, createBattle, app
 import { setup } from './config.mjs';
 import { playCue } from './audio.mjs';
 import { createPostcards } from './postcard.mjs';
+import { createDunks } from './dunks.mjs';
 
 const $ = id => document.getElementById(id);
 const today = () => new Date().toISOString().slice(0, 10);
@@ -61,6 +62,7 @@ let replayTimer;
 let client;
 let channel;
 let postcards;
+let dunks;
 let signIn;
 let requestId = 0;
 let posting = false;
@@ -297,6 +299,7 @@ function renderRanks(runs) {
       try { if (run.actions) replay(run); else await fetchReplay(run.id); }
       catch (error) { $('ranks-note').textContent = error.message; }
     });
+    if (i === 0) li.className = 'front-runner';
     li.append(node('span', String(i + 1)), node('span', run.pilot), node('strong', String(run.score)), watch);
     return li;
   }));
@@ -308,6 +311,7 @@ async function loadRanks() {
     $('room-label').textContent = 'Practice board · this device only';
     return;
   }
+  void dunks?.show(room);
   const request = ++requestId;
   const { data, error } = await client.rpc('battle_board', { p_room: room });
   if (request !== requestId) return;
@@ -323,12 +327,14 @@ async function subscribe() {
     if (topic !== `rift:${day}:battle-${room}` || channel?.topic === `realtime:${topic}`) return;
     if (channel) void client.removeChannel(channel);
     channel = client.channel(topic, { config: { private: true } });
-    channel.on('broadcast', { event: 'rank' }, () => void loadRanks()).subscribe(status => {
-      if (topic !== `rift:${day}:battle-${room}`) return;
-      $('connection').dataset.live = String(status === 'SUBSCRIBED');
-      $('connection').textContent = status === 'SUBSCRIBED' ? 'Live ranks' : 'Ranked';
-      if (status === 'SUBSCRIBED') void loadRanks();
-    });
+    channel.on('broadcast', { event: 'rank' }, () => void loadRanks())
+      .on('broadcast', { event: 'dunk' }, () => void dunks?.show(room))
+      .subscribe(status => {
+        if (topic !== `rift:${day}:battle-${room}`) return;
+        $('connection').dataset.live = String(status === 'SUBSCRIBED');
+        $('connection').textContent = status === 'SUBSCRIBED' ? 'Live ranks' : 'Ranked';
+        if (status === 'SUBSCRIBED') void loadRanks();
+      });
   } catch { $('connection').textContent = 'Ranked · reconnect to post'; }
 }
 function setRoom(next) {
@@ -429,6 +435,11 @@ $('score-form').addEventListener('submit', async event => {
     player.posted = run;
     $('score-dialog').close();
     $('result-note').textContent = client ? `${run.score} points posted. Only your best daily run counts.` : 'Practice score saved to this device.';
+    if (client && room !== 'global') {
+      const board = node('a', 'See friend board');
+      board.href = '#ranks-title';
+      $('result-note').append(' ', board);
+    }
     void loadRanks();
   } catch (error) { $('score-error').textContent = error.message; }
   finally { posting = false; $('post-score').disabled = $('close-score').disabled = false; renderBattle(); }
@@ -449,6 +460,7 @@ if (setup) {
     const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.2/+esm');
     client = createClient(setup.url, setup.key);
     postcards = createPostcards({ client, getSession, mode: 'battle' });
+    dunks = createDunks({ client, getSession });
   } catch { $('site-note').textContent = 'Could not reach ranked play. You can still play practice battles.'; }
 }
 $('connection').textContent = client ? 'Ranked' : 'Practice';

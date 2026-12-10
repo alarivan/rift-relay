@@ -33,12 +33,7 @@ async function mediaType(file: File) {
   }
 }
 
-async function bankPostcard(request: Request, user: string) {
-  const length = Number(request.headers.get('content-length'));
-  if (length > maxMediaSize + 4096) return reply({ error: 'Postcards must be under 8 MB.' }, 413);
-  let form;
-  try { form = await request.formData(); }
-  catch { return reply({ error: 'Invalid postcard upload.' }, 400); }
+async function bankPostcard(form: FormData, user: string) {
   const room = form.get('room');
   const file = form.get('file');
   if (typeof room !== 'string' || !/^[a-z0-9]{12}$/.test(room) || !(file instanceof File) || file.size === 0) {
@@ -56,6 +51,52 @@ async function bankPostcard(request: Request, user: string) {
   return reply({ sent: true });
 }
 
+function dunkDenied(result: string) {
+  if (result === 'not-first') return reply({ error: 'Only the current first-place player can post a dunk.' }, 403);
+  if (result === 'already') return reply({ error: 'You already posted a dunk in this room today.' }, 409);
+  if (result === 'day') return reply({ error: 'The daily board has reset. Standings have changed.' }, 409);
+  return reply({ error: 'Could not verify the dunk. Try again.' }, 503);
+}
+
+async function bankDunk(form: FormData, user: string) {
+  const room = form.get('room'), day = form.get('day'), file = form.get('file');
+  const raw = form.get('message');
+  const message = typeof raw === 'string' ? raw.trim() : '';
+  if (typeof room !== 'string' || !/^[a-z0-9]{12}$/.test(room) || typeof day !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    return reply({ error: 'Choose today’s friend board to post a dunk.' }, 400);
+  }
+  if (day !== new Date().toISOString().slice(0, 10)) return dunkDenied('day');
+  if (raw instanceof File || (file !== null && !(file instanceof File)) ||
+      message.length > 360 || [...message].length > 180 || message.includes('\0') || (!message && !file)) {
+    return reply({ error: 'Write up to 180 characters or choose a video.' }, 400);
+  }
+  const id = crypto.randomUUID();
+  const args = { p_room: room, p_day: day, p_user: user };
+  const bucket = api.storage.from('rift-postcards');
+  let path;
+  if (file instanceof File) {
+    if (!file.size || file.size > maxMediaSize) return reply({ error: 'Choose a video up to 8 MB.' }, 413);
+    const type = await mediaType(file);
+    if (!type?.startsWith('video/')) return reply({ error: 'Choose an MP4, MOV, or WebM video.' }, 415);
+    const { data, error } = await api.rpc('battle_dunk_check', args);
+    if (error || data !== 'ok') return dunkDenied(data);
+    path = `dunks/${room}/${id}`;
+    const uploaded = await bucket.upload(path, file, { contentType: type, upsert: false });
+    if (uploaded.error) return reply({ error: 'Could not upload the video. Try again.' }, 503);
+  }
+  const { data, error } = await api.rpc('battle_dunk_publish', { ...args, p_id: id, p_message: message, p_has_video: !!path });
+  if (error) {
+    console.error('Dunk publication failed', error.message);
+    return dunkDenied('');
+  }
+  if (data !== 'ok') {
+    if (path) await bucket.remove([path]);
+    return dunkDenied(data);
+  }
+  return reply({ sent: true });
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method !== 'POST') return reply({ error: 'Method not allowed.' }, 405);
@@ -63,7 +104,13 @@ Deno.serve(async (request: Request) => {
   if (!token) return reply({ error: 'Pilot session required.' }, 401);
   const { data: { user }, error: authError } = await api.auth.getUser(token);
   if (authError || !user) return reply({ error: 'Pilot session expired. Reload to reconnect.' }, 401);
-  if (request.headers.get('content-type')?.startsWith('multipart/form-data;')) return bankPostcard(request, user.id);
+  if (request.headers.get('content-type')?.startsWith('multipart/form-data;')) {
+    if (Number(request.headers.get('content-length')) > maxMediaSize + 4096) return reply({ error: 'Media must be under 8 MB.' }, 413);
+    let form;
+    try { form = await request.formData(); }
+    catch { return reply({ error: 'Invalid media upload.' }, 400); }
+    return form.get('mode') === 'dunk' ? bankDunk(form, user.id) : bankPostcard(form, user.id);
+  }
   if (Number(request.headers.get('content-length')) > 4_096) return reply({ error: 'Run is too large.' }, 413);
   let input;
   let body = '';

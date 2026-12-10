@@ -14,6 +14,8 @@ Read the monster’s next move. Spend energy on cards or a once-per-fight class 
 
 Share one friend-room link for every daily reset at midnight UTC. Friend rooms are unlisted, not confidential. A separate seeded Scout mode lets you watch and try agent battles without posting a ranked result.
 
+Take first on a friend board to post a **Victory Dunk**: a short message, an MP4/MOV/WebM clip up to 8 MB, or both. You get one per room per day, and the board shows only the current leader’s dunk. Yesterday’s winner can still leave a separate postcard.
+
 ## The Pond Council
 
 Original fictional loot cards with playful name puns, not portraits or endorsements.
