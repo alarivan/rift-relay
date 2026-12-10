@@ -3,7 +3,7 @@ const MAX_VOICE_MS = 60_000;
 const VOICE_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
 const $ = id => document.getElementById(id);
 
-export function createPostcards({ client, getSession }) {
+export function createPostcards({ client, getSession, mode = 'route' }) {
   const section = $('postcard'), note = $('postcard-note'), media = $('postcard-media');
   const form = $('postcard-form'), input = $('postcard-file'), record = $('record-voice');
   const status = $('postcard-status'), submit = form.querySelector('[type=submit]');
@@ -70,7 +70,7 @@ export function createPostcards({ client, getSession }) {
     if (next !== room) { reset(); room = next; }
     const mine = ++seq;
     try { await getSession(); } catch { /* public postcards are still readable without a session */ }
-    const { data, error } = await client.rpc('rift_postcard', { p_room: next });
+    const { data, error } = await client.rpc(mode === 'battle' ? 'battle_postcard' : 'rift_postcard', { p_room: next });
     if (mine !== seq || next !== room) return; // superseded by a newer call or a room switch
     if (error) { if (!mediaKey && section.hidden) return; say('Could not refresh the postcard. Retrying soon.', true); return; }
     if (!data) { stopRecording(); section.hidden = true; return; }
@@ -135,6 +135,7 @@ export function createPostcards({ client, getSession }) {
     const target = room, body = new FormData();
     body.set('room', target);
     body.set('file', file);
+    if (mode === 'battle') body.set('mode', mode);
     sending = true;
     submit.disabled = true;
     say('Sending postcard…');

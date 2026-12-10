@@ -3,99 +3,65 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rift Relay — Daily Rune Salvage</title>
-  <meta name="description" content="Trace a route through a shattered orbital ring. Eight moves, one daily board. Outscore your friends and watch their replays.">
-  <meta property="og:title" content="Rift Relay — Daily Rune Salvage">
-  <meta property="og:description" content="Eight moves. One daily board. Who can pull the most treasure out of the Rift?">
-  <meta property="og:image" content="https://alarivan.github.io/rift-relay/assets/rift.webp">
-  <meta name="theme-color" content="#161329">
+  <title>SupaBass — Pond Brawl</title>
+  <meta name="description" content="Pick a rascal, draft the Pond Council, and chain ridiculous cards against three monsters. A five-minute daily brawl for friends.">
+  <meta property="og:title" content="SupaBass — Pond Brawl">
+  <meta property="og:image" content="https://alarivan.github.io/rift-relay/assets/battle/gloop.webp">
+  <meta name="theme-color" content="#f7eed9">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
 </head>
 <body>
-  <header class="mast wrap">
-    <a href="./" class="brand"><img src="./icon.svg" width="28" height="28" alt=""> Rift Relay</a>
-    <div class="mast-right"><span id="connection" class="connection">Practice</span><button id="invite" class="line" type="button">Invite friends</button></div>
+  <header class="top wrap">
+    <a class="brand" href="./" aria-label="SupaBass home"><img src="./icon.svg" width="32" height="32" alt=""> SupaBass</a>
+    <div class="top-actions"><span id="connection" role="status">Connecting…</span><button id="sound" class="quiet" type="button" aria-pressed="false" aria-label="Sound">Sound off</button><button id="invite" class="ink" type="button">Invite friends</button></div>
   </header>
-
   <main class="wrap">
-    <section class="expedition" aria-labelledby="title">
-      <img class="cover" src="./assets/rift.webp" alt="" fetchpriority="high" width="1440" height="960">
-      <div class="headline">
-        <h1 id="title">Rift <em>Relay</em></h1>
-        <p>A daily game for friends who don’t get to catch up enough. Eight moves to loot a shattered star ring, same map for everyone.</p>
-        <a class="primary" href="#salvage">Start salvaging <span aria-hidden="true">↓</span></a>
-      </div>
-      <div class="edition"><span>DAILY EXPEDITION</span><time id="date"></time></div>
+    <section id="lobby" aria-labelledby="lobby-title">
+      <header class="lobby-head">
+        <div><h1 id="lobby-title">Pick a problem<span>.</span></h1><p>Three monsters. One cursed deck. A daily pond brawl with friends who haven’t texted back yet.</p></div>
+        <div class="daily-stub"><span>DAILY BRAWL</span><time id="day"></time><small>New monsters at 00:00 UTC</small></div>
+      </header>
+      <div class="roster" id="roster"></div>
+      <div class="side-quest"><div><h2>Fight dirty. Learn fast.</h2><p>Watch the monster’s next move. Spend energy to play cards, then end your turn. Win a fight to draft loot for the next one.</p></div><button id="scout" class="quiet" type="button">Watch an unranked scout</button></div>
+      <details class="council"><summary>Meet the Pond Council</summary><p>Sea-level management. Draft these five cards as loot after beating monsters.</p><div class="council-cards" id="council"></div></details>
     </section>
 
-    <section class="play" id="salvage" aria-labelledby="board-heading">
-      <div class="field">
-        <header class="field-head">
-          <div><h2 id="board-heading">Salvage map</h2><p id="field-note">Start at the landing pad. Pick a highlighted neighbor.</p></div>
-          <div class="meters"><div><span>Moves left</span><strong id="moves">8</strong></div><div><span>Score</span><strong id="score">0</strong></div></div>
-        </header>
-        <div class="map" aria-label="Salvage map">
-          <div class="map-grid" id="grid" aria-label="Salvage tiles" aria-describedby="map-hint"></div>
-          <svg class="trace" viewBox="0 0 500 500" preserveAspectRatio="none" aria-hidden="true"><polyline id="trace" points="" /></svg>
-        </div>
-        <p id="map-hint" class="hint">Tap a lit tile or move with arrow keys / WASD. Backspace undoes a move.</p>
-        <div class="controls" id="route-controls"><button class="line" id="undo" type="button">Undo</button><button class="line" id="reset" type="button">Reset</button><button class="primary" id="bank" type="button" disabled>Bank route</button></div>
-        <div class="controls" id="replay-controls" hidden><button class="line" id="replay-back" type="button">Previous step</button><button class="line" id="replay-next" type="button">Next step</button><button class="primary" id="replay-exit" type="button">Back to map</button></div>
-        <p id="status" class="notice" role="status" aria-live="polite"></p>
-        <button class="line" id="exit-exhibition" type="button" hidden>Return to daily map</button>
+    <section id="battle" class="battle" aria-labelledby="battle-title" hidden>
+      <header class="battle-head"><div><h1 id="battle-title">The brawl</h1><p id="match-label"></p></div><button id="leave" class="quiet" type="button">Crew screen</button></header>
+      <div class="arena">
+        <section id="contender" class="contender" aria-label="Your rascal">
+          <figure><img id="hero-art" src="./assets/battle/scrap.webp" alt="" width="420" height="840"></figure>
+          <div class="fighter-copy"><h2 id="hero-name"></h2><div id="hero-stats" class="fighter-stats"></div><div id="counters" class="counters"></div></div>
+        </section>
+        <section class="opponent" aria-label="Current monster">
+          <figure><img id="enemy-art" src="./assets/battle/gloop.webp" alt="" width="520" height="520"></figure>
+          <div class="fighter-copy"><h2 id="enemy-name"></h2><div id="enemy-stats" class="fighter-stats"></div><p id="enemy-line"></p><div class="intent"><span>Next move</span><strong id="intent"></strong></div></div>
+        </section>
       </div>
-
-      <aside class="sidebar">
-        <section class="dispatch" aria-labelledby="scoring-heading">
-          <div><h2 id="scoring-heading">The haul</h2><p>Chain shards and relics for up to <b>+6</b> per step. Use all eight moves for <b>+12</b>. Void and dust break your chain.</p></div>
-          <img src="./assets/relic.webp" alt="" width="144" height="144" loading="lazy">
-          <ul class="legend" id="legend"></ul>
-        </section>
-        <section class="ranking" aria-labelledby="ranking-heading">
-          <div class="ranking-head"><h2 id="ranking-heading">Today’s ranks</h2><button class="line" type="button" id="switch-room" hidden>Global board</button></div>
-          <p id="room-label">Global board · best run per pilot</p>
-          <ol id="ranks" aria-label="Ranked pilots"></ol>
-          <p id="rank-state" class="rank-state">Loading daily ranks…</p>
-        </section>
-        <section class="postcard" id="postcard" aria-labelledby="postcard-title" hidden>
-          <h2 id="postcard-title">Postcard from the Rift</h2>
-          <p id="postcard-note"></p>
-          <div id="postcard-media"></div>
-          <form id="postcard-form" hidden>
-            <label for="postcard-file">Choose a photo, voice note, or short video</label>
-            <input type="file" id="postcard-file" accept="image/jpeg,image/png,image/webp,audio/mpeg,audio/mp4,audio/ogg,audio/webm,video/mp4,video/webm,video/quicktime">
-            <div class="controls"><button type="button" class="line" id="record-voice" hidden>Record voice note</button><button type="submit" class="primary">Send postcard</button></div>
-            <small>Up to 8 MB. Anyone with the challenge link can see it. Voice recording starts only when you tap Record and stops when you tap Stop.</small>
-          </form>
-          <p class="notice" id="postcard-status" role="status"></p>
-        </section>
-        <section class="postcard scout" aria-labelledby="scout-title">
-          <h2 id="scout-title">Scout the unknown</h2>
-          <p>Send an agent into a randomly generated rift, then try to beat its route. Scout missions never change the daily rankings.</p>
-          <div class="controls"><button class="line" id="copy-scout" type="button" hidden>Copy scout link</button><button class="primary" id="scout" type="button">Send a scout</button></div>
-          <p class="notice" id="scout-status" role="status"></p>
-        </section>
-      </aside>
+      <p class="battle-status" id="battle-status" role="status" aria-live="polite"></p>
+      <div id="play-controls" class="round">
+        <div class="round-head"><div><h2 id="hand-title">Your hand</h2><p id="hand-help">Cards and unused block reset when a new turn starts.</p></div><div id="energy" class="energy" aria-live="polite"></div></div>
+        <div class="hand" id="hand" aria-labelledby="hand-title"></div>
+        <div class="turn-actions"><button id="power" class="quiet" type="button"><strong id="power-name"></strong><span id="power-effect"></span></button><button id="end" class="ink" type="button">End turn <span aria-hidden="true">↵</span></button></div>
+      </div>
+      <section id="loot-panel" class="loot-panel" aria-labelledby="loot-title" hidden><h2 id="loot-title">Loot the evidence.</h2><p>Pick one card to add to your deck before the next monster.</p><div id="loot" class="hand loot"></div></section>
+      <section id="results" class="results" aria-labelledby="result-title" hidden><div><h2 id="result-title"></h2><p id="result-score"></p></div><div class="buttons"><button id="retry" class="quiet" type="button">Rematch</button><button id="share" class="quiet" type="button" hidden>Copy replay</button><button id="publish" class="ink" type="button">Post score</button></div><p id="result-note" role="status"></p></section>
+      <div id="replay-controls" class="replay-controls" hidden><button id="back" class="quiet" type="button">Back</button><span id="replay-step" aria-live="polite"></span><button id="forward" class="ink" type="button">Next move</button><button id="autoplay" class="quiet" type="button">Play</button><button id="takeover" class="quiet" type="button" hidden>Try this brawl</button><button id="close-replay" class="quiet" type="button">Exit replay</button></div>
     </section>
+
+    <section class="social" aria-labelledby="ranks-title"><div><h2 id="ranks-title">The brag board</h2><p id="room-label">Global board · best daily battle per player</p></div><button id="switch-room" class="quiet" type="button" hidden>Global board</button><ol id="ranks" aria-label="Ranked brawlers"></ol><p id="ranks-note" role="status">Loading ranks…</p></section>
+    <section class="social postcard" id="postcard" aria-labelledby="postcard-title" hidden>
+      <div><h2 id="postcard-title">Winner’s postcard</h2><p id="postcard-note"></p></div><div id="postcard-media"></div>
+      <form id="postcard-form" hidden><label for="postcard-file">Choose a photo, voice note, or short video</label><input type="file" id="postcard-file" accept="image/jpeg,image/png,image/webp,audio/mpeg,audio/mp4,audio/ogg,audio/webm,video/mp4,video/webm,video/quicktime"><div class="buttons"><button type="button" class="quiet" id="record-voice" hidden>Record voice note</button><button type="submit" class="ink">Send postcard</button></div><small>Up to 8 MB. Anyone with the friend link can see it.</small></form>
+      <p id="postcard-status" role="status"></p>
+    </section>
+    <p class="site-note" id="site-note" role="status"></p>
   </main>
-  <footer class="wrap"><span>Rift Relay · A daily route puzzle</span><span>New map at 00:00 UTC</span></footer>
+  <footer class="wrap">SupaBass <span>Unofficial Supabase Builder Day game</span></footer>
 
-  <dialog id="bank-dialog" aria-labelledby="bank-title">
-    <form id="bank-form">
-      <h2 id="bank-title">Bank your haul</h2>
-      <p id="bank-summary"></p>
-      <label id="pilot-field" for="pilot">Pilot handle</label>
-      <input id="pilot" name="pilot" maxlength="20" placeholder="e.g. OrbitFox" autocomplete="nickname">
-      <p id="bank-error" class="notice" role="alert"></p>
-      <div class="controls"><button class="line" id="bank-close" type="button">Keep plotting</button><button class="primary" type="submit" id="bank-submit">Bank route</button></div>
-    </form>
-  </dialog>
-  <dialog id="invite-dialog" aria-labelledby="invite-title">
-    <h2 id="invite-title">Share a challenge</h2><p>Anyone with this link can play on the same friend leaderboard. Share your best route after you bank it.</p>
-    <label for="friend-link">Challenge link</label><input id="friend-link" readonly>
-    <div class="controls"><form method="dialog"><button class="line">Close</button></form><button class="primary" id="copy-invite" type="button">Copy link</button></div>
-  </dialog>
+  <dialog id="invite-dialog" aria-labelledby="invite-title"><h2 id="invite-title">Ring the group chat.</h2><p>Same link, new brawl every day. Yesterday’s winner can leave your crew a postcard.</p><label for="friend-link">Friend-room link</label><input id="friend-link" readonly><div class="buttons"><form method="dialog"><button class="quiet" type="submit">Close</button></form><button class="ink" id="copy-invite" type="button">Copy link</button></div></dialog>
+  <dialog id="score-dialog" aria-labelledby="score-title"><form id="score-form"><h2 id="score-title">Make it official.</h2><p>Post your best score to today’s brag board.</p><label for="pilot">Your nickname</label><input id="pilot" name="pilot" maxlength="20" autocomplete="nickname" required><p id="score-error" role="alert"></p><div class="buttons"><button class="quiet" id="close-score" type="button">Not yet</button><button class="ink" id="post-score" type="submit">Post score</button></div></form></dialog>
 </body>
 </html>

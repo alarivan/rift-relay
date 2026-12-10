@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.2';
 import { validateRoute, VERSION } from '../../../site/engine.mjs';
+import { validateBattle, BATTLE_VERSION } from '../../../site/battle.mjs';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const adminKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default;
@@ -44,7 +45,7 @@ async function bankPostcard(request: Request, user: string) {
     return reply({ error: 'Choose a media file for your friend room.' }, 400);
   }
   if (file.size > maxMediaSize) return reply({ error: 'Postcards must be under 8 MB.' }, 413);
-  const { data: path, error: winnerError } = await api.rpc('rift_postcard_target', { p_room: room, p_user: user });
+  const { data: path, error: winnerError } = await api.rpc(form.get('mode') === 'battle' ? 'battle_postcard_target' : 'rift_postcard_target', { p_room: room, p_user: user });
   if (winnerError) return reply({ error: 'Winner could not be verified. Try again.' }, 503);
   if (!path) return reply({ error: 'Only yesterday’s winning pilot can send a postcard.' }, 403);
   const type = await mediaType(file);
@@ -63,14 +64,17 @@ Deno.serve(async (request: Request) => {
   const { data: { user }, error: authError } = await api.auth.getUser(token);
   if (authError || !user) return reply({ error: 'Pilot session expired. Reload to reconnect.' }, 401);
   if (request.headers.get('content-type')?.startsWith('multipart/form-data;')) return bankPostcard(request, user.id);
-  if (Number(request.headers.get('content-length')) > 1_024) return reply({ error: 'Run is too large.' }, 413);
+  if (Number(request.headers.get('content-length')) > 4_096) return reply({ error: 'Run is too large.' }, 413);
   let input;
+  let body = '';
   try {
-    const body = await request.text();
-    if (body.length > 1024) return reply({ error: 'Run is too large.' }, 413);
+    body = await request.text();
+    if (body.length > 4_096) return reply({ error: 'Run is too large.' }, 413);
     input = JSON.parse(body);
-  } catch { return reply({ error: 'Invalid run payload.' }, 400); }
+  } catch { return body.length > 1_024 ? reply({ error: 'Run is too large.' }, 413) : reply({ error: 'Invalid run payload.' }, 400); }
   if (!input || typeof input !== 'object') return reply({ error: 'Invalid run payload.' }, 400);
+  const battle = input.mode === 'battle';
+  if (!battle && body.length > 1_024) return reply({ error: 'Run is too large.' }, 413);
 
   const { id, pilot, room, route } = input;
   const day = new Date().toISOString().slice(0, 10);
@@ -80,23 +84,44 @@ Deno.serve(async (request: Request) => {
       typeof room !== 'string' || !/^(global|[a-z0-9]{12})$/.test(room)) {
     return reply({ error: 'Invalid pilot, room or run ID.' }, 400);
   }
-  const score = validateRoute(day, route);
-  if (score === null) return reply({ error: 'Routes must use four to eight adjacent, unrepeated tiles.' }, 422);
+  let score: number | null;
+  let identity: unknown[];
+  let finish: (replayId: string) => Record<string, unknown>;
+  if (battle) {
+    const { hero, actions } = input;
+    // shortcut: 16-char cap per action is a guess at the compact format; match it to site/battle.mjs.
+    if (typeof hero !== 'string' || hero.length > 32 || !Array.isArray(actions) || actions.length > 160 ||
+        actions.some(action => typeof action !== 'string' || action.length > 16)) {
+      return reply({ error: 'Invalid battle payload.' }, 400);
+    }
+    try { score = validateBattle(day, hero, actions); } catch { score = null; }
+    if (!Number.isInteger(score) || score! < 0 || score! > 1000) return reply({ error: 'Battle must be a complete, valid run.' }, 422);
+    // The version is part of the ID so a rescored engine never reuses a replay stored with an older score.
+    identity = [user.id, day, 'battle', room, pilot, hero, actions, id, BATTLE_VERSION];
+    finish = replayId => ({ id: replayId, day, pilot, hero, actions, score, version: BATTLE_VERSION, mode: 'battle' });
+  } else {
+    score = validateRoute(day, route);
+    if (score === null) return reply({ error: 'Routes must use four to eight adjacent, unrepeated tiles.' }, 422);
+    identity = [user.id, day, room, pilot, route, id];
+    finish = replayId => ({ id: replayId, pilot, day, route, score, version: VERSION });
+  }
 
   // Namespace the public replay ID by the signed-in pilot; a retry can never overwrite another pilot's replay.
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([user.id, day, room, pilot, route, id]))));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(identity))));
   const hex = Array.from(digest.slice(0, 16), value => value.toString(16).padStart(2, '0')).join('');
   const replayId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-  const run = { id: replayId, pilot, day, route, score, version: VERSION };
+  const run = finish(replayId);
+  const json = JSON.stringify(run);
+  if (new TextEncoder().encode(json).length > 4_096) return reply({ error: 'Run is too large.' }, 413);
   const bucket = api.storage.from('rift-replays');
-  const { error: replayError } = await bucket.upload(`${replayId}.json`, JSON.stringify(run), {
+  const { error: replayError } = await bucket.upload(`${replayId}.json`, json, {
     contentType: 'application/json', cacheControl: '86400', upsert: false,
   });
   if (replayError && !(replayError.statusCode === '409' || replayError.statusCode === '400' && /already exists/i.test(replayError.message))) {
     console.error('Replay upload failed', replayError.message);
     return reply({ error: 'The replay could not be stored. Try banking again.' }, 503);
   }
-  const { error } = await api.rpc('rift_bank', { p_id: replayId, p_pilot_id: user.id, p_day: day, p_room: room, p_pilot: pilot, p_score: score });
+  const { error } = await api.rpc(battle ? 'battle_bank' : 'rift_bank', { p_id: replayId, p_pilot_id: user.id, p_day: day, p_room: room, p_pilot: pilot, p_score: score });
   if (error) {
     if (error.code === '22023') return reply({ error: 'UTC midnight has passed. Close this dialog to load the new map.' }, 409);
     console.error('Score write failed', error.message);
