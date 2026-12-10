@@ -44,6 +44,7 @@
         <div class="controls" id="route-controls"><button class="line" id="undo" type="button">Undo</button><button class="line" id="reset" type="button">Reset</button><button class="primary" id="bank" type="button" disabled>Bank route</button></div>
         <div class="controls" id="replay-controls" hidden><button class="line" id="replay-back" type="button">Previous step</button><button class="line" id="replay-next" type="button">Next step</button><button class="primary" id="replay-exit" type="button">Back to map</button></div>
         <p id="status" class="notice" role="status" aria-live="polite"></p>
+        <button class="line" id="exit-exhibition" type="button" hidden>Return to daily map</button>
       </div>
 
       <aside class="sidebar">
@@ -69,6 +70,12 @@
             <small>Up to 8 MB. Anyone with the challenge link can see it. Voice recording starts only when you tap Record and stops when you tap Stop.</small>
           </form>
           <p class="notice" id="postcard-status" role="status"></p>
+        </section>
+        <section class="postcard scout" aria-labelledby="scout-title">
+          <h2 id="scout-title">Scout the unknown</h2>
+          <p>Send an agent into a randomly generated rift, then try to beat its route. Scout missions never change the daily rankings.</p>
+          <div class="controls"><button class="line" id="copy-scout" type="button" hidden>Copy scout link</button><button class="primary" id="scout" type="button">Send a scout</button></div>
+          <p class="notice" id="scout-status" role="status"></p>
         </section>
       </aside>
     </section>

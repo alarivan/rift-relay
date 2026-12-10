@@ -35,6 +35,8 @@ The web game works with touch, mouse, and keyboard. Friend rooms are unlisted, n
 
 Serve `site/` over HTTP (for example, `python -m http.server 8080 --directory site`). `node --test tests/engine.test.mjs` checks daily seeding, route legality, and score calculation. The app and Edge Function share one game engine.
 
+For an agent-playable smoke test or an unranked game on behalf of a friend, use `node scripts/scout.mjs` (pass a 16-digit lowercase hex seed to reproduce a run). It prints a randomized exhibition map, agent route, score, and public replay link without reading or writing the ranked board. Anyone can replay that scout or try the same map by opening its link. The hosted daily puzzle remains identical for everyone.
+
 For another Supabase project, set the public URL and publishable key in `site/config.mjs`, then link that project and apply `supabase config push --remote`, `supabase db push --remote`, and `supabase functions deploy relay --remote --use-api`. Set `auth.site_url` in `supabase/config.toml` to the new frontend origin. The frontend is published from `site/` by GitHub Pages.
 
 ## Artwork

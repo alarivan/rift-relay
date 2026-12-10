@@ -3,6 +3,7 @@ import { setup } from './config.mjs';
 import { playCue } from './audio.mjs';
 import { createPostcards } from './postcard.mjs';
 import { shareScore } from './share.mjs';
+import { scoutMap, scoutRun, scoutSeedPattern } from './scout.mjs';
 
 const $ = id => document.getElementById(id);
 const node = (tag, text, cls) => {
@@ -48,20 +49,24 @@ let client;
 let postcards;
 let soundEnabled = readLocal('sound') === true;
 let rival;
+let exhibition;
+let lastScout;
 let channel;
 let sessionPromise;
 let boardRequest = 0;
 let busy = false;
-let visibleDay;
+let visibleMap;
 let board;
 let tileButtons = [];
 
 function render() {
   const displayedDay = replay?.day ?? day;
   const trail = replay ? replay.route.slice(0, replayIndex + 1) : route;
-  if (displayedDay !== visibleDay) {
-    visibleDay = displayedDay;
-    board = dailyBoard(displayedDay);
+  const seed = replay ? replay.seed : exhibition?.run.seed;
+  const map = seed ? scoutMap(seed) : displayedDay;
+  if (map !== visibleMap) {
+    visibleMap = map;
+    board = dailyBoard(map);
     tileButtons = board.map((kind, i) => {
       const button = node('button', undefined, 'tile');
       button.type = 'button';
@@ -71,9 +76,10 @@ function render() {
       return button;
     });
     $('grid').replaceChildren(...tileButtons);
-    $('date').dateTime = displayedDay;
-    $('date').textContent = dateFormat.format(new Date(displayedDay));
+    $('board-heading').textContent = seed ? 'Scout exhibition' : 'Salvage map';
   }
+  $('date').dateTime = displayedDay;
+  $('date').textContent = dateFormat.format(new Date(displayedDay));
   const current = trail.at(-1);
   for (const [i, tile] of tileButtons.entries()) {
     const step = trail.indexOf(i);
@@ -96,9 +102,13 @@ function render() {
     return `${x},${y}`;
   }).join(' '));
   $('moves').textContent = MAX_MOVES + 1 - trail.length;
-  $('score').textContent = scoreRoute(board, trail);
+  const points = scoreRoute(board, trail);
+  $('score').textContent = points;
   $('route-controls').hidden = !!replay;
   $('replay-controls').hidden = !replay;
+  $('replay-exit').textContent = replay?.seed ? 'Play this map' : 'Back to map';
+  $('exit-exhibition').hidden = !exhibition || !!replay;
+  $('bank').textContent = exhibition ? 'Finish run' : 'Bank route';
   $('bank').disabled = trail.length <= MIN_MOVES || busy;
   $('reset').disabled = $('undo').disabled = route.length === 1 || busy;
   $('replay-back').disabled = replayIndex === 0;
@@ -106,7 +116,8 @@ function render() {
   $('field-note').textContent = replay ? `Replay: ${replay.pilot} · step ${replayIndex} of ${replay.route.length - 1}`
     : route.length === MAX_MOVES + 1 ? 'Full route bonus secured. Bank it or plot a better haul.'
     : !tileButtons.some(tile => tile.dataset.ready === 'true') ? 'Dead end. Bank this route or undo a move.'
-    : 'Start at the landing pad. Pick a highlighted neighbor.';
+    : route.length === 1 ? 'Start at the landing pad. Pick a highlighted neighbor.'
+    : `${CELLS[board[current]].name} ${sign(points - scoreRoute(board, route.slice(0, -1)))} · keep following lit tiles.`;
 }
 function move(i) {
   if (busy || replay || !canStep(route, i)) return;
@@ -124,7 +135,8 @@ function undo() {
   tileButtons[route.at(-1)].focus({ preventScroll: true });
 }
 function startReplay(run) {
-  if (!validDay(run.day) || run.version !== VERSION || validateRoute(run.day, run.route) !== run.score || typeof run.pilot !== 'string') {
+  const map = run.seed ? scoutMap(run.seed) : run.day;
+  if (!validDay(run.day) || run.version !== VERSION || validateRoute(map, run.route) !== run.score || typeof run.pilot !== 'string') {
     throw Error('This replay is not compatible with the current map.');
   }
   clearInterval(replayTimer);
@@ -282,10 +294,42 @@ $('replay-back').addEventListener('click', () => { clearInterval(replayTimer); r
 $('replay-next').addEventListener('click', () => { clearInterval(replayTimer); replayIndex++; render(); });
 $('replay-exit').addEventListener('click', () => {
   clearInterval(replayTimer);
+  if (replay?.seed) {
+    if (!exhibition) exhibition = { savedRoute: route, savedBankId: bankId, day, run: replay };
+    exhibition.run = replay;
+    route = [START];
+    $('status').textContent = `Exhibition · beat the scout’s ${replay.score} points. No ranking changes.`;
+  }
   replay = null;
   render();
   tileButtons[route.at(-1)].focus({ preventScroll: true });
-  if (rival?.day === day) $('status').textContent = `Can you beat ${rival.pilot}’s ${rival.score} points?`;
+  if (!exhibition && rival?.day === day) $('status').textContent = `Can you beat ${rival.pilot}’s ${rival.score} points?`;
+});
+$('exit-exhibition').addEventListener('click', () => {
+  route = exhibition.day === day ? exhibition.savedRoute : [START];
+  bankId = exhibition.day === day ? exhibition.savedBankId : undefined;
+  exhibition = null;
+  $('status').textContent = '';
+  render();
+  tileButtons[route.at(-1)].focus({ preventScroll: true });
+});
+function launchScout(seed) {
+  lastScout = scoutRun(seed, day);
+  $('copy-scout').hidden = false;
+  startReplay(lastScout);
+}
+$('scout').addEventListener('click', () => {
+  launchScout(Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => byte.toString(16).padStart(2, '0')).join(''));
+});
+$('copy-scout').addEventListener('click', async () => {
+  const url = new URL(linkFor(room));
+  url.searchParams.set('scout', lastScout.seed);
+  try {
+    await navigator.clipboard.writeText(url.href);
+    $('scout-status').textContent = 'Scout link copied.';
+  } catch {
+    $('scout-status').textContent = url.href;
+  }
 });
 const sound = node('button', soundEnabled ? 'Sound on' : 'Sound off', 'line');
 sound.type = 'button';
@@ -311,6 +355,13 @@ $('invite').addEventListener('click', () => {
 $('copy-invite').addEventListener('click', () => void copy($('friend-link').value, $('copy-invite')));
 $('switch-room').addEventListener('click', () => activateRoom(room === 'global' ? newRoom : 'global'));
 $('bank').addEventListener('click', () => {
+  if (exhibition) {
+    const score = scoreRoute(board, route);
+    const gap = score - exhibition.run.score;
+    $('status').textContent = `Exhibition: ${score} points. ${gap > 0 ? 'You beat the scout!' : gap === 0 ? 'You tied the scout.' : `${-gap} behind the scout.`} Daily ranks unchanged.`;
+    if (soundEnabled) playCue(score, true);
+    return;
+  }
   $('pilot').value = readLocal('pilot') ?? '';
   $('bank-summary').textContent = `${scoreRoute(board, route)} points in ${route.length - 1} moves.${client ? '' : ' This practice run stays on this device.'}`;
   $('bank-error').textContent = '';
@@ -387,6 +438,8 @@ $('bank-form').addEventListener('submit', async event => {
 
 render();
 new ResizeObserver(render).observe($('grid'));
+const scoutSeed = params.get('scout');
+if (scoutSeedPattern.test(scoutSeed)) launchScout(scoutSeed);
 if (setup) {
   try {
     const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.2/+esm');
@@ -395,7 +448,7 @@ if (setup) {
     $('connection').textContent = 'Ranked';
     activateRoom(room);
     const id = params.get('replay');
-    if (id) await fetchReplay(id).catch(error => { $('status').textContent = error.message; });
+    if (id && !lastScout) await fetchReplay(id).catch(error => { $('status').textContent = error.message; });
   } catch {
     showLocal();
     $('status').textContent = 'Could not connect to live competition. Practice is available.';
