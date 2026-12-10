@@ -1,0 +1,5 @@
+supabase/.temp/
+supabase/.branches/
+.impeccable/review/
+node_modules/
+.env*

@@ -1,0 +1,9 @@
+project_id = "rift-relay"
+
+[auth]
+site_url = "https://alarivan.github.io/rift-relay/"
+enable_anonymous_sign_ins = true
+
+[functions.relay]
+# The handler verifies the user JWT with Supabase Auth before any writes.
+verify_jwt = false
